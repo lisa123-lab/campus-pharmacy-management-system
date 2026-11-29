@@ -89,7 +89,7 @@ class PharmacyService:
 
         return True
 
-    
+
     def receive_stock(self, branch, medicine, quantity):
 
         if not isinstance(branch, Branch):
@@ -370,7 +370,7 @@ class PharmacyService:
                 connection.execute("BEGIN")
 
                 # Retrieve the prescription.
-                
+
                 prescription = connection.execute("""
                     SELECT
                         p.prescription_id,
@@ -466,7 +466,7 @@ class PharmacyService:
                             "The prescriber is not authorised to prescribe controlled medicines."
                         )
 
-                
+
                 # Verify and calculate stock deductions using Stock objects.
                 stock_updates = []
 
@@ -525,7 +525,7 @@ class PharmacyService:
                             f"Stock deduction failed for medicine "
                             f"{medicine_code}."
                         )
-    
+
 
                 # Change prescription status.
                 cursor = connection.execute("""
@@ -618,3 +618,72 @@ class PharmacyService:
                 raise
 
         return True
+
+    def get_branches(self):
+        """Return all registered pharmacy branches."""
+
+        with self.__database.managed_connection() as connection:
+
+            results = connection.execute("""
+                SELECT branch_id, branch_name, location
+                FROM branches
+                ORDER BY branch_name
+            """).fetchall()
+
+        return [dict(row) for row in results]
+
+    def get_medicines(self):
+        """Return all registered medicines."""
+
+        with self.__database.managed_connection() as connection:
+
+            results = connection.execute("""
+                SELECT
+                    medicine_code,
+                    name,
+                    unit_price,
+                    reorder_level,
+                    medicine_type
+                FROM medicines
+                ORDER BY name
+            """).fetchall()
+
+        return [dict(row) for row in results]
+
+    def get_stock_for_branch(self, branch_id):
+        """Return medicine stock levels for a specific branch."""
+
+        if (
+            isinstance(branch_id, bool)
+            or not isinstance(branch_id, int)
+            or branch_id <= 0
+        ):
+            raise ValueError("A valid branch ID is required.")
+
+        with self.__database.managed_connection() as connection:
+
+            branch = connection.execute("""
+                SELECT branch_id
+                FROM branches
+                WHERE branch_id = ?
+            """, (branch_id,)).fetchone()
+
+            if branch is None:
+                raise ValueError("The specified branch does not exist.")
+
+            results = connection.execute("""
+                SELECT
+                    m.medicine_code,
+                    m.name AS medicine_name,
+                    m.unit_price,
+                    m.reorder_level,
+                    COALESCE(s.quantity, 0) AS quantity,
+                    m.medicine_type
+                FROM medicines AS m
+                LEFT JOIN stock AS s
+                    ON s.medicine_code = m.medicine_code
+                    AND s.branch_id = ?
+                ORDER BY m.name
+            """, (branch_id,)).fetchall()
+
+        return [dict(row) for row in results]
