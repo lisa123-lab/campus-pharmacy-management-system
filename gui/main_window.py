@@ -5,9 +5,12 @@ from models.branch import Branch
 from models.medicine import OrdinaryMedicine, ControlledMedicine
 from database.db import PharmacyDatabase
 from services.pharmacy_service import PharmacyService
+from gui.prescription_screens import PrescriptionScreensMixin
+from gui.dispensing_screens import DispensingScreensMixin
+from gui.low_stock_screens import LowStockScreensMixin
 
 
-class PharmacyApp(tk.Tk):
+class PharmacyApp(LowStockScreensMixin, DispensingScreensMixin, PrescriptionScreensMixin, tk.Tk):
 
     def __init__(self, pharmacy_service):
         super().__init__()
@@ -130,7 +133,10 @@ class PharmacyApp(tk.Tk):
             ("Dashboard", self.show_dashboard),
             ("Register Medicine", self.show_medicine_form),
             ("Register Branch", self.show_branch_form),
-            ("Receive Stock", self.show_stock_form)
+            ("Receive Stock", self.show_stock_form),
+            ("Create Prescription", self.show_prescription_form),
+            ("Dispense Prescription", self.show_dispense_form),
+            ("Low-Stock Report", self.show_low_stock_report)
         ]
 
         for label, command in navigation:

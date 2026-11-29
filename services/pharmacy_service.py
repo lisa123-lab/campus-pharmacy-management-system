@@ -687,3 +687,51 @@ class PharmacyService:
             """, (branch_id,)).fetchall()
 
         return [dict(row) for row in results]
+
+    def get_prescription(self, prescription_id):
+        """Return one prescription and its lines as a dictionary."""
+
+        if (
+            isinstance(prescription_id, bool)
+            or not isinstance(prescription_id, int)
+            or prescription_id <= 0
+        ):
+            raise ValueError("A valid prescription ID is required.")
+
+        with self.__database.managed_connection() as connection:
+
+            prescription = connection.execute("""
+                SELECT
+                    p.prescription_id,
+                    p.patient_identifier,
+                    p.branch_id,
+                    b.branch_name,
+                    p.prescriber_code,
+                    p.status
+                FROM prescriptions AS p
+                JOIN branches AS b
+                    ON p.branch_id = b.branch_id
+                WHERE p.prescription_id = ?
+            """, (prescription_id,)).fetchone()
+
+            if prescription is None:
+                raise ValueError("Prescription was not found.")
+
+            lines = connection.execute("""
+                SELECT
+                    pl.medicine_code,
+                    m.name AS medicine_name,
+                    m.medicine_type,
+                    m.unit_price,
+                    pl.quantity
+                FROM prescription_lines AS pl
+                JOIN medicines AS m
+                    ON pl.medicine_code = m.medicine_code
+                WHERE pl.prescription_id = ?
+                ORDER BY pl.line_id
+            """, (prescription_id,)).fetchall()
+
+        result = dict(prescription)
+        result["lines"] = [dict(line) for line in lines]
+
+        return result
